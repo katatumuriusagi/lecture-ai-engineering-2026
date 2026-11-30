@@ -7,6 +7,7 @@
 import json
 from functools import cache
 from pathlib import Path
+import random
 
 from app.config import api_error_message
 
@@ -68,6 +69,52 @@ def search_glossary(query: str) -> str:
         ensure_ascii=False,
     )
 
+def make_quiz(lecture: int) -> str:
+    """指定した講義回の用語集から確認問題を1問作成する。
+
+    指定された講義回の復習問題を求められたときに使う。
+    lectureには講義回の番号を整数で指定する。
+
+    正常時は講義回・問題・正解をJSON形式で返す。
+    利用できない講義回の場合は、エラーの理由と
+    利用可能な講義回の一覧、引数の修正方法を返す。
+    """
+    glossary = load_glossary()
+
+    available_lectures = sorted({
+        entry["lecture"] for entry in glossary
+    })
+
+    terms = [
+        entry for entry in glossary
+        if entry["lecture"] == lecture
+    ]
+
+    if not terms:
+        return json.dumps(
+            {
+                "error": (
+                    f"第{lecture}回のクイズは作成できません。"
+                    f"lectureには利用可能な講義回"
+                    f"{available_lectures}のいずれかを"
+                    "整数で指定してください。"
+                ),
+                "requested_lecture": lecture,
+                "available_lectures": available_lectures,
+            },
+            ensure_ascii=False,
+        )
+
+    selected = random.choice(terms)
+
+    return json.dumps(
+        {
+            "lecture": lecture,
+            "question": f"「{selected['term']}」の意味は？",
+            "answer": selected["definition"],
+        },
+        ensure_ascii=False,
+    )
 
 def get_lecture_summary(lecture: int) -> str:
     """指定した回（1始まりの整数）の講義の要点を返す。
