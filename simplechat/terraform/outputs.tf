@@ -52,3 +52,8 @@ output "cloudfront_distribution_id" {
   description = "CloudFront ディストリビューション ID（キャッシュ削除などに使う）"
   value       = aws_cloudfront_distribution.website.id
 }
+
+output "chat_lambda_latest_version" {
+  description = "Latest published Lambda version"
+  value       = aws_lambda_function.chat.version
+}
