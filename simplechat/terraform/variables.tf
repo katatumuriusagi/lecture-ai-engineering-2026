@@ -71,3 +71,21 @@ variable "log_retention_days" {
   type        = number
   default     = 7
 }
+
+variable "stable_version" {
+  description = "Stable Lambda version"
+  type        = string
+  default     = null
+  nullable    = true
+}
+
+variable "canary_weight" {
+  description = "Traffic weight for the latest Lambda version"
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.canary_weight >= 0 && var.canary_weight < 1
+    error_message = "canary_weight must be between 0 and 1, excluding 1."
+  }
+}
