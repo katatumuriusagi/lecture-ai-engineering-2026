@@ -89,3 +89,19 @@ def test_config_mistakes_are_reported_in_words(tmp_path, text, expected):
     path.write_text(text, encoding="utf-8")
     with pytest.raises(ConfigError, match=expected):
         read_config(path)
+
+
+def test_glossary_server_exposes_quiz_tool(tmp_path):
+    """宿題で追加したクイズ生成ツールがMCP経由で公開される。"""
+    model = TestModel(call_tools=[])
+    build_mcp_agent(
+        _glossary_only_config(tmp_path)
+    ).run_sync("ツール一覧", model=model)
+
+    offered = {
+        t.name
+        for t in model.last_model_request_parameters.function_tools
+    }
+
+    assert "glossary_make_quiz" in offered
+    assert GLOSSARY_TOOL in offered
