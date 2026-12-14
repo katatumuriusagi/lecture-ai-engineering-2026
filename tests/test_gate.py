@@ -94,3 +94,97 @@ def test_regression_cases_are_well_formed():
         assert c["question"].strip()
         assert isinstance(c["expect_lecture"], int) and 1 <= c["expect_lecture"] <= 13
     json.dumps(cases, ensure_ascii=False)
+
+def test_cited_pages_rule():
+    """出典ページの正常系・異常系・境界条件を確認する。"""
+
+    cases = [
+        # 正常な単一ページ
+        ("第2回・PDF p.52", {(2, 52)}, True),
+
+        # 未取得のページ
+        ("第2回・PDF p.99", {(2, 52)}, False),
+
+        # 正常な複数ページ
+        ("第2回 PDF p.51, p.52",
+         {(2, 51), (2, 52)}, True),
+
+        # 未取得のページが混在
+        ("第2回 PDF p.51, p.99",
+         {(2, 51), (2, 52)}, False),
+
+        # ページ番号は同じだが講義回が異なる
+        ("第3回・PDF p.52", {(2, 52)}, False),
+
+        # 複数の講義回
+        ("第2回・PDF p.52、第3回・PDF p.12",
+         {(2, 52), (3, 12)}, True),
+
+        # 複数の講義回のうち一方が未取得
+        ("第2回・PDF p.52、第3回・PDF p.12",
+         {(2, 52)}, False),
+
+        # 出典の重複
+        ("第2回・PDF p.52、第2回・PDF p.52",
+         {(2, 52)}, True),
+
+        # 出典なし
+        ("元の重みを固定します。", {(2, 52)}, False),
+
+        # 検索結果が空
+        ("第2回・PDF p.52", set(), False),
+    ]
+
+    for answer, retrieved, expected in cases:
+        checks = gate.check_answer(
+            answer,
+            ["search_materials"],
+            [],
+            2,
+            retrieved,
+        )
+
+        assert checks["cited_pages_retrieved"] is expected, (
+            f"answer={answer}, retrieved={retrieved}"
+        )
+
+
+def test_case_fails_with_unretrieved_citation(monkeypatch):
+    """検索していないページを引用した回答を不合格にする。"""
+
+    monkeypatch.setattr(
+        "app.retrieval.search",
+        lambda *args, **kwargs: [HIT],
+    )
+
+    result = gate.run_case(
+        agent_module.agent,
+        CASE,
+        fake_model("元の重みは固定します（第2回・PDF p.99）"),
+    )
+
+    assert result["checks"]["citation"]
+    assert result["checks"]["searched"]
+    assert result["checks"]["no_search_error"]
+    assert result["checks"]["expected_lecture"]
+
+    assert not result["checks"]["cited_pages_retrieved"]
+    assert not result["passed"]
+
+
+def test_case_passes_with_retrieved_citation(monkeypatch):
+    """取得済みのページを引用した回答が合格することを確認する。"""
+
+    monkeypatch.setattr(
+        "app.retrieval.search",
+        lambda *args, **kwargs: [HIT],
+    )
+
+    result = gate.run_case(
+        agent_module.agent,
+        CASE,
+        fake_model("元の重みは固定します（第2回・PDF p.52）"),
+    )
+
+    assert result["checks"]["cited_pages_retrieved"]
+    assert result["passed"]
